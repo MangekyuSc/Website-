@@ -1,6 +1,9 @@
 import { getStore } from "@netlify/blobs";
 
 const store = getStore("strike-zone-releases");
+
+// Admin password (same as the original Flask version).
+const ADMIN_PASSWORD = "Kyerg";
 const headers = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -26,11 +29,8 @@ export default async (request) => {
       return reply({ error: "Method not allowed" }, 405);
     }
 
-    const expected = process.env.ADMIN_PASSWORD;
-    if (!expected) return reply({ error: "ADMIN_PASSWORD is not configured." }, 500);
-
     const body = await request.json();
-    if (typeof body.password !== "string" || body.password !== expected) {
+    if (typeof body.password !== "string" || body.password !== ADMIN_PASSWORD) {
       return reply({ error: "Wrong admin password." }, 401);
     }
 
@@ -72,4 +72,3 @@ export default async (request) => {
 };
 
 export const config = { path: "/api/releases" };
-
