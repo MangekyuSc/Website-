@@ -1,1 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12141a">
+<title>Strike Zone:Blitz</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--text:#14171c;--muted:#6a7380;--line:#e1e5ea;--accent:#2f6fed;--at:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#12141a;--card:#1b1e26;--text:#eceff4;--muted:#98a2b3;--line:#2c313c;--accent:#6c9bff;--at:#0c1220}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 48px}h1{margin:0 0 4px;font-size:24px}.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+textarea{min-height:110px}button,.btn{background:var(--accent);color:var(--at);border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500;padding:6px 10px;font-size:13px}
+.head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}.ver{font-size:18px;font-weight:700}
+.tag{font-size:12px;background:var(--accent);color:var(--at);border-radius:99px;padding:2px 10px;margin-left:8px}
+.meta{color:var(--muted);font-size:13px}.log{white-space:pre-wrap;margin:10px 0 14px;overflow-wrap:anywhere}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.flash{padding:10px 14px;border-radius:10px;margin-bottom:14px;background:var(--card);border:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600}.hidden{display:none}
+</style>
+</head>
+<body><main>
+<h1 id="siteTitle">Strike Zone:Blitz</h1><p class="sub">Newest version is always on top.</p>
+<div id="notice" class="flash hidden" role="status"></div>
+<div class="card">
+  <strong>Join our Discord community</strong>
+  <p class="meta">Get updates and connect with the community.</p>
+  <a class="btn" href="https://discord.gg/dN3etY7TcA" target="_blank" rel="noopener noreferrer">Join Discord</a>
+</div>
+<details class="card"><summary>Add new release (admin)</summary>
+<form id="addForm">
+<label for="password">Admin password</label><input id="password" type="password" required autocomplete="current-password">
+<label for="version">Version name</label><input id="version" placeholder="e.g. 1.0.4" required>
+<label for="url">APK download link</label><input id="url" type="url" placeholder="https://..." required>
+<label for="changelog">Changelog</label><textarea id="changelog" required placeholder="- Fixed login bug"></textarea>
+<p><button type="submit">Publish release</button></p></form></details>
+<div id="releases"><div class="card meta">Loading releases…</div></div>
+</main>
+<script>
+const endpoint = "/api/releases";
+const notice = document.getElementById("notice");
+function message(text){notice.textContent=text;notice.classList.remove("hidden");}
+function element(tag, cls, text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;}
+function render(rows){
+ const root=document.getElementById("releases");root.replaceChildren();
+ if(!rows.length){root.append(element("div","card meta","No releases yet."));return;}
+ rows.forEach((r,i)=>{
+  const card=element("div","card"),head=element("div","head"),left=element("div","");
+  left.append(element("span","ver","v"+r.version));
+  if(i===0)left.append(element("span","tag","Latest"));
+  head.append(left,element("div","meta",r.date||""));card.append(head);
+  card.append(element("div","log",r.changelog));
+  const row=element("div","row"),link=element("a","btn","Download APK");
+  link.href=r.url;link.target="_blank";link.rel="noopener noreferrer";
+  const del=element("button","ghost","Delete");
+  del.type="button";del.addEventListener("click",async()=>{
+   const password=prompt("Admin password");if(password===null)return;
+   del.disabled=true;
+   try{const res=await fetch(endpoint,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"delete",id:r.id,password})});const data=await res.json();if(!res.ok)throw Error(data.error||"Could not delete release.");message(data.message);await load();}
+   catch(e){message(e.message);}finally{del.disabled=false;}
+  });
+  row.append(link,del);card.append(row);root.append(card);
+ });
+}
+async function load(){
+ try{const res=await fetch(endpoint);const data=await res.json();if(!res.ok)throw Error(data.error||"Could not load releases.");render(data.rows||[]);}
+ catch(e){document.getElementById("releases").replaceChildren(element("div","card meta","Could not load releases. Check your Netlify deployment and Blobs setup."));}
+}
+document.getElementById("addForm").addEventListener("submit",async e=>{
+ e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;
+ const payload={action:"add",password:document.getElementById("password").value,version:document.getElementById("version").value,url:document.getElementById("url").value,changelog:document.getElementById("changelog").value};
+ try{const res=await fetch(endpoint,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});const data=await res.json();if(!res.ok)throw Error(data.error||"Could not publish release.");message(data.message);e.currentTarget.reset();await load();}
+ catch(err){message(err.message);}finally{button.disabled=false;}
+});
+load();
+</script>
+</body></html>
 
